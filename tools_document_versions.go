@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -335,12 +336,19 @@ func handleDocumentNoteAdd(client *Client) server.ToolHandlerFunc {
 		if errRes != nil {
 			return errRes, nil
 		}
+		body := map[string]any{"note": note}
+		if format := request.GetString("format", ""); format != "" {
+			if !slices.Contains(noteFormats, format) {
+				return errResult("format must be one of: " + strings.Join(noteFormats, ", ")), nil
+			}
+			body["format"] = format
+		}
 		root, mapped, errRes := notesTarget(ctx, client, id)
 		if errRes != nil {
 			return errRes, nil
 		}
 		path := fmt.Sprintf("/api/documents/%d/notes/", root)
-		resp, err := client.Post(ctx, path, map[string]any{"note": note})
+		resp, err := client.Post(ctx, path, body)
 		result, err := doRequest(resp, err, "POST", path)
 		if err != nil || !mapped {
 			return result, err
