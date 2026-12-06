@@ -3,9 +3,11 @@ package main
 import (
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -176,7 +178,7 @@ func TestDocumentListStripsNotes(t *testing.T) {
 
 func TestDocumentListIncludeNotes(t *testing.T) {
 	docs := paginatedResponse([]map[string]any{
-		{"id": 1, "notes": []map[string]any{{"id": 10, "note": "keep me"}}},
+		{"id": 1, "notes": []map[string]any{{"id": 10, "note": "keep me", "format": "markdown"}}},
 	}, 1)
 
 	rh := newRouteHandler(t)
@@ -191,6 +193,9 @@ func TestDocumentListIncludeNotes(t *testing.T) {
 	notes, ok := doc["notes"].([]any)
 	if !ok || len(notes) != 1 {
 		t.Fatalf("notes = %v, want 1 full note with include_notes=true", doc["notes"])
+	}
+	if format := notes[0].(map[string]any)["format"]; format != "markdown" {
+		t.Errorf("note format = %v, want markdown", format)
 	}
 	if _, ok := doc["notes_count"]; ok {
 		t.Error("notes_count should be absent with include_notes=true")
@@ -417,7 +422,7 @@ func TestDocumentDelete(t *testing.T) {
 }
 
 func TestDocumentNoteList(t *testing.T) {
-	notes := []map[string]any{{"id": 1, "note": "test note"}}
+	notes := []map[string]any{{"id": 1, "note": "test note", "format": "markdown"}}
 
 	rh := newRouteHandler(t)
 	rootRoute(rh, "1", 1)
@@ -426,6 +431,9 @@ func TestDocumentNoteList(t *testing.T) {
 	client := testClientAndServer(t, rh)
 	result := callTool(t, handleDocumentNoteList(client), map[string]any{"id": float64(1)})
 	assertNotError(t, result)
+	if text := resultText(t, result); !strings.Contains(text, `"format": "markdown"`) {
+		t.Errorf("result = %s, want the note's format kept", text)
+	}
 }
 
 func TestDocumentNoteAdd(t *testing.T) {
@@ -439,6 +447,38 @@ func TestDocumentNoteAdd(t *testing.T) {
 		"note": "new note",
 	})
 	assertNotError(t, result)
+}
+
+func TestDocumentNoteAddFormat(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args map[string]any
+		want map[string]any
+	}{
+		{"not given", map[string]any{}, map[string]any{"note": "n"}},
+		{"empty", map[string]any{"format": ""}, map[string]any{"note": "n"}},
+		{"plain", map[string]any{"format": "plain"}, map[string]any{"note": "n", "format": "plain"}},
+		{"markdown", map[string]any{"format": "markdown"}, map[string]any{"note": "n", "format": "markdown"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var got captured
+			rh := newRouteHandler(t)
+			rootRoute(rh, "1", 1)
+			rh.Handle("POST", "/api/documents/1/notes/", captureHandler(t, &got, 200, []map[string]any{{"id": 1, "note": "n"}}))
+			client := testClientAndServer(t, rh)
+
+			args := map[string]any{"id": float64(1), "note": "n"}
+			maps.Copy(args, tc.args)
+			assertNotError(t, callTool(t, handleDocumentNoteAdd(client), args))
+			if !reflect.DeepEqual(got.body, tc.want) {
+				t.Errorf("body = %v, want %v", got.body, tc.want)
+			}
+		})
+	}
+
+	// Refused before any request.
+	client := testClientAndServer(t, newRouteHandler(t))
+	assertErrorContains(t, callTool(t, handleDocumentNoteAdd(client), map[string]any{"id": float64(1), "note": "n", "format": "html"}), "format must be one of: plain, markdown")
 }
 
 func TestDocumentNoteAddRequiresNote(t *testing.T) {

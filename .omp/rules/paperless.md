@@ -42,7 +42,7 @@ Tools with `page` (default: 1) and `page_size` (default: 25) parameters are pagi
 
 ### Notes
 
-- Use `document_note_add` to add notes to documents for tracking decisions or observations
+- Use `document_note_add` to add notes to documents for tracking decisions or observations; `format: "markdown"` makes the web UI render it (links are clickable), the default is plain text
 - Notes are timestamped and include the user who created them
 - Use `document_note_list` to see existing notes before adding duplicates
 - Notes belong to the root document; a version id passed to the note tools is mapped to its root

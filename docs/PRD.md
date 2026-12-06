@@ -275,8 +275,8 @@ Removes downloaded document files. With no arguments, removes all files in the i
 
 | Tool | Method | Endpoint | Description |
 |------|--------|----------|-------------|
-| `document_note_list` | GET | `/api/documents/{id}/notes/` | List notes on a document |
-| `document_note_add` | POST | `/api/documents/{id}/notes/` | Add a note to a document |
+| `document_note_list` | GET | `/api/documents/{id}/notes/` | List notes on a document, each with its `format` |
+| `document_note_add` | POST | `/api/documents/{id}/notes/` | Add a note to a document; optional `format`: `plain` (the server's default) or `markdown`, which the web UI renders |
 | `document_note_delete` | DELETE | `/api/documents/{id}/notes/?id={note_id}` | Delete a note |
 
 Notes belong to the root document: the web UI, search and `document_get` only see the root's notes. Each note tool first asks `GET /api/documents/{id}/root/` and uses the root, adding a second text block when a version id was mapped. `/root/` errors pass through. `document_note_list` with a version id also reports notes stored on the version itself (from a document merged as a version), and `document_note_delete` retries on the version when the root has no such note.

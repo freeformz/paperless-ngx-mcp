@@ -141,7 +141,7 @@ func registerDocumentTools(srv *server.MCPServer, client *Client) {
 	// Document Notes
 	srv.AddTool(
 		mcp.NewTool("document_note_list",
-			mcp.WithDescription("List notes on a document (all of them, not paginated). "+notesRootNote),
+			mcp.WithDescription("List notes on a document (all of them, not paginated), each with its format (plain or markdown). "+notesRootNote),
 			withNumber("id", mcp.Description("Document ID, or a version id (its root's notes are listed)"), mcp.Required()),
 		),
 		handleDocumentNoteList(client),
@@ -149,9 +149,10 @@ func registerDocumentTools(srv *server.MCPServer, client *Client) {
 
 	srv.AddTool(
 		mcp.NewTool("document_note_add",
-			mcp.WithDescription("Add a note to a document. "+notesRootNote),
+			mcp.WithDescription("Add a note to a document, as plain text or markdown (format). "+notesRootNote),
 			withNumber("id", mcp.Description("Document ID, or a version id (the note goes on its root)"), mcp.Required()),
 			mcp.WithString("note", mcp.Description("Note content"), mcp.Required()),
+			mcp.WithString("format", mcp.Description("How the web UI shows the note: plain (default) as is, or markdown rendered, with clickable links"), mcp.Enum(noteFormats...)),
 		),
 		handleDocumentNoteAdd(client),
 	)
@@ -543,6 +544,9 @@ func validateUploadPath(filePath string) (string, *mcp.CallToolResult) {
 	}
 	return absPath, nil
 }
+
+// noteFormats are paperless-ngx's Note.Format choices.
+var noteFormats = []string{"plain", "markdown"}
 
 // notesRootNote explains where notes live, shared by the note tools.
 const notesRootNote = "Notes belong to the root document (that's where the web UI, search and document_get see them): a version id is mapped to its root, and the response then says so in a second text block. A 404 can mean the document is in the trash."

@@ -209,13 +209,16 @@ v0.9.1 changes:
 v0.9.2 changes:
 - `document_update`'s `custom_fields` replaces the whole set; the descriptions and instructions now point to `document_bulk_edit` `modify_custom_fields` for changing a few fields.
 
-Next release:
+v0.9.3 changes:
 - `notes_count` in `document_list` results is now always present, 0 when a document has no notes.
 - `document_get` takes `include_permissions: true` to return the permissions object (view and change users and groups) in place of `user_can_change` and `is_shared_by_requester`.
 - `clear` can now empty `match` in `tag_update`, `correspondent_update`, `document_type_update` and `storage_path_update`, and `first_name`, `last_name` and `email` in `user_update` and `profile_update`.
 - `user_create` and `user_update` take `user_permissions` (bare permission codenames). `user_create`'s `password` is optional, as it is upstream; a padded `"null"` password is now left out instead of sent.
 - `mail_account_update` takes `character_set`.
 - Fixes: `group_create` without `permissions` no longer gets a 400; `mail_rule_create` refuses `name` or `account` inside `body` (they overrode the parameters); `search_autocomplete` `limit: 0` is "not given" instead of a 400; a metadata list fetched while a write runs is no longer cached stale; `document_page_image` explains a file it can't render (no archived PDF) and points to the thumbnail.
+
+Next release:
+- `document_note_add` takes `format`: `plain` (default) or `markdown`, which the web UI renders.
 
 ### System
 `system_status`, `remote_version`, `ui_settings_get`, `config_list`, `config_get`, `config_update`, `task_list`, `task_get`, `task_wait`, `task_acknowledge`, `task_run`, `task_stats`, `log_list`, `log_get`, `trash_list`, `trash_action`
