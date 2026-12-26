@@ -3,9 +3,11 @@ package main
 import (
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -515,6 +517,8 @@ func TestDocumentHistory(t *testing.T) {
 func TestDocumentEmail(t *testing.T) {
 	var capturedBody map[string]any
 	rh := newRouteHandler(t)
+	rh.Handle("GET", "/api/documents/1/", jsonHandler(t, 200, map[string]any{"id": 1, "versions": []any{map[string]any{"id": 1, "is_root": true}}}))
+	rh.Handle("GET", "/api/documents/2/", jsonHandler(t, 200, map[string]any{"id": 2, "versions": []any{map[string]any{"id": 2, "is_root": true}}}))
 	rh.Handle("POST", "/api/documents/email/", func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		json.Unmarshal(body, &capturedBody)
@@ -693,6 +697,7 @@ func TestDocumentEmailFailureHint(t *testing.T) {
 		w.WriteHeader(status)
 		w.Write([]byte(reply))
 	})
+	rh.Handle("GET", "/api/documents/1/", jsonHandler(t, 200, map[string]any{"id": 1, "versions": []any{map[string]any{"id": 1, "is_root": true}}}))
 	client := testClientAndServer(t, rh)
 	args := map[string]any{"documents": "[1]", "to": "user@example.com", "subject": "Doc", "body": "Hi"}
 
@@ -710,6 +715,70 @@ func TestDocumentEmailFailureHint(t *testing.T) {
 	status, reply = 400, `{"detail":"Error emailing documents"}`
 	if blocks := textBlocks(callTool(t, handleDocumentEmail(client), args)); len(blocks) != 1 {
 		t.Errorf("400: want no hint, got %q", blocks)
+	}
+}
+
+// paperless-ngx attaches the file of exactly the id it is given, so the tool
+// looks up a root's latest version.
+func TestDocumentEmailLatestVersion(t *testing.T) {
+	var got captured
+	rh := newRouteHandler(t)
+	version := func(id int) map[string]any { return map[string]any{"id": id, "is_root": id < 10} }
+	rh.Handle("GET", "/api/documents/1/", jsonHandler(t, 200, map[string]any{"id": 1, "versions": []any{version(12), version(15), version(1)}}))
+	rh.Handle("GET", "/api/documents/2/", jsonHandler(t, 200, map[string]any{"id": 2, "versions": []any{version(2)}}))
+	rh.Handle("GET", "/api/documents/12/", jsonHandler(t, 404, map[string]any{"detail": "No Document matches the given query."}))
+	rh.Handle("GET", "/api/documents/15/", jsonHandler(t, 404, map[string]any{"detail": "No Document matches the given query."}))
+	rh.Handle("GET", "/api/documents/3/", jsonHandler(t, 500, map[string]any{"detail": "broken"}))
+	rh.Handle("GET", "/api/documents/4/", jsonHandler(t, 200, map[string]any{"id": 4}))
+	rh.Handle("POST", "/api/documents/email/", captureHandler(t, &got, 200, map[string]any{"message": "Email sent"}))
+	client := testClientAndServer(t, rh)
+	send := func(documents any, more map[string]any) *mcp.CallToolResult {
+		got = captured{}
+		args := map[string]any{"documents": documents, "to": "user@example.com", "subject": "Doc", "body": "Hi"}
+		maps.Copy(args, more)
+		return callTool(t, handleDocumentEmail(client), args)
+	}
+
+	for _, tc := range []struct {
+		name      string
+		documents any
+		more      map[string]any
+		want      []any
+		note      string
+	}{
+		{"root with versions", []any{1.0}, nil, []any{12.0}, "Sent the latest version of: 1 (version 12)."},
+		{"root without versions", "[2]", nil, []any{2.0}, ""},
+		{"an older version", []any{15.0}, nil, []any{15.0}, ""},
+		{"mixed, order kept", []any{2.0, 1.0, 15.0}, nil, []any{2.0, 12.0, 15.0}, "Sent the latest version of: 1 (version 12)."},
+		{"root and its own latest version", []any{1.0, 12.0}, nil, []any{12.0}, "Sent the latest version of: 1 (version 12)."},
+		{"latest_version off", []any{1.0}, map[string]any{"latest_version": false}, []any{1.0}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result := send(tc.documents, tc.more)
+			assertNotError(t, result)
+			if !reflect.DeepEqual(got.body["documents"], tc.want) {
+				t.Errorf("documents = %v, want %v", got.body["documents"], tc.want)
+			}
+			if _, sent := got.body["latest_version"]; sent {
+				t.Error("latest_version was sent to paperless-ngx, which doesn't know it")
+			}
+			blocks := textBlocks(result)
+			if tc.note == "" && len(blocks) != 1 || tc.note != "" && (len(blocks) != 2 || blocks[1] != tc.note) {
+				t.Errorf("blocks = %q, want note %q", blocks, tc.note)
+			}
+		})
+	}
+
+	// Nothing is sent when the latest version isn't known.
+	for name, documents := range map[string]any{
+		"failed lookup": []any{1.0, 3.0}, "no versions field": []any{4.0}, "empty": []any{}, "not integers": []any{"x"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			assertIsError(t, send(documents, nil))
+			if got.body != nil {
+				t.Errorf("email sent: %v", got.body)
+			}
+		})
 	}
 }
 

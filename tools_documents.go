@@ -128,12 +128,13 @@ func registerDocumentTools(srv *server.MCPServer, client *Client) {
 
 	srv.AddTool(
 		mcp.NewTool("document_email",
-			mcp.WithDescription("Email one or more documents. A root document id sends the root's own file, which is the original (oldest) version; to send the latest, pass that version's id (from document_version_list). paperless-ngx doesn't check that email is set up: any failure while sending is a 500 \"Error emailing documents\"."),
+			mcp.WithDescription("Email one or more documents. A root document id sends the latest version's file, as document_download does; a version id (from document_version_list) sends that version's file. paperless-ngx doesn't check that email is set up: any failure while sending is a 500 \"Error emailing documents\"."),
 			withJSONArray("documents", mcp.Description("Array of document IDs"), mcp.Required()),
 			mcp.WithString("subject", mcp.Description("Email subject"), mcp.Required()),
 			mcp.WithString("body", mcp.Description("Email message body"), mcp.Required()),
 			mcp.WithString("to", mcp.Description("Recipient email address(es), comma-separated"), mcp.Required()),
 			mcp.WithBoolean("use_archive_version", mcp.Description("Send the archived (OCR'd PDF) file where one exists (default: true); false sends the uploaded file instead of the archived PDF")),
+			mcp.WithBoolean("latest_version", mcp.Description("Send the latest version for a root document id (default: true); false sends the root's own file, the original version")),
 		),
 		handleDocumentEmail(client),
 	)
@@ -363,11 +364,12 @@ func handleDocumentEmail(client *Client) server.ToolHandlerFunc {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		body := map[string]any{}
 
-		if err := setJSONField(body, request, "documents"); err != nil {
+		documents, _, err := getJSONInts(request, "documents")
+		if err != nil {
 			return errResult(err.Error()), nil
 		}
-		if _, ok := body["documents"]; !ok {
-			return errResult("documents is required"), nil
+		if len(documents) == 0 {
+			return errResult("documents is required: a non-empty array of document IDs"), nil
 		}
 
 		to, errRes := getRequiredString(request, "to")
@@ -392,9 +394,25 @@ func handleDocumentEmail(client *Client) server.ToolHandlerFunc {
 			return errRes, nil
 		}
 
+		latest, errRes := optionalBool(request, "latest_version", true)
+		if errRes != nil {
+			return errRes, nil
+		}
+		var note string
+		if latest {
+			if documents, note, errRes = latestVersions(ctx, client, documents); errRes != nil {
+				return errRes, nil
+			}
+		}
+		body["documents"] = documents
+
 		path := "/api/documents/email/"
 		resp, err := client.Post(ctx, path, body)
-		return doRequest(resp, err, "POST", path, emailFailedHint)
+		result, err := doRequest(resp, err, "POST", path, emailFailedHint)
+		if err == nil && note != "" {
+			result = addText(result, note)
+		}
+		return result, err
 	}
 }
 

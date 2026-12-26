@@ -210,6 +210,7 @@ v0.9.2 changes:
 - `document_update`'s `custom_fields` replaces the whole set; the descriptions and instructions now point to `document_bulk_edit` `modify_custom_fields` for changing a few fields.
 
 Next release:
+- `document_email` sends the latest version's file for a root document id, as `document_download` does; before, it sent the original (oldest) one. `latest_version: false` restores that; a version id still sends that version.
 - `notes_count` in `document_list` results is now always present, 0 when a document has no notes.
 - `document_get` takes `include_permissions: true` to return the permissions object (view and change users and groups) in place of `user_can_change` and `is_shared_by_requester`.
 - `clear` can now empty `match` in `tag_update`, `correspondent_update`, `document_type_update` and `storage_path_update`, and `first_name`, `last_name` and `email` in `user_update` and `profile_update`.

@@ -124,7 +124,7 @@ Tools are organized into tiers. Tier 1 (document-centric) tools are implemented 
 | `document_next_asn` | GET | `/api/documents/next_asn/` | Get next archive serial number |
 | `document_share_links` | GET | `/api/documents/{id}/share_links/` | List share links for a document |
 | `document_history` | GET | `/api/documents/{id}/history/` | Get audit trail for a document |
-| `document_email` | POST | `/api/documents/email/` | Email one or more documents. `use_archive_version` (default true) sends the archived PDF where one exists; false sends the uploaded file |
+| `document_email` | POST | `/api/documents/email/` | Email one or more documents. `use_archive_version` (default true) sends the archived PDF where one exists; false sends the uploaded file. A root id sends the latest version's file: paperless-ngx attaches the file of exactly the id given, so the tool looks up each id's versions first and names the versions it sent in the reply. `latest_version` false sends the ids as given; a version id always sends that version |
 | `document_download` | GET | `/api/documents/{id}/download/` | Download document files to disk or inline (images as viewable MCP image content) |
 | `document_page_image` | GET | `/api/documents/{id}/download/` | Render a document page (or region) as a viewable image |
 | `cleanup_downloads` | — | — | Clean up downloaded document files |

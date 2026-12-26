@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -222,6 +223,46 @@ func getVersions(ctx context.Context, client *Client, id int) ([]byte, int, *mcp
 	}
 	body, errRes := doRequestBody(resp, err, "GET", path)
 	return body, status, errRes
+}
+
+// latestVersions replaces each root document id in ids with the id of its
+// latest version, for endpoints that use the file of exactly the id given. A
+// version id, and an id paperless-ngx doesn't know (its error is the clearer
+// one), stays as it is. note says what was replaced, or is empty.
+func latestVersions(ctx context.Context, client *Client, ids []int) (latest []int, note string, errRes *mcp.CallToolResult) {
+	var replaced []string
+	for _, id := range ids {
+		file := id
+		body, status, errRes := getVersions(ctx, client, id)
+		switch {
+		case status == http.StatusNotFound: // not a root
+		case errRes != nil:
+			return nil, "", errRes
+		default:
+			// Newest first, and the root itself is in the list.
+			var doc struct {
+				Versions []struct {
+					ID int `json:"id"`
+				} `json:"versions"`
+			}
+			if err := json.Unmarshal(body, &doc); err != nil || len(doc.Versions) == 0 || doc.Versions[0].ID == 0 {
+				return nil, "", errResult(fmt.Sprintf("can't tell the latest version of document %d: the document response has no versions", id))
+			}
+			file = doc.Versions[0].ID
+		}
+		if file != id {
+			replaced = append(replaced, fmt.Sprintf("%d (version %d)", id, file))
+		}
+		// paperless-ngx rejects a repeated id, which a root listed next to its
+		// own latest version would become.
+		if !slices.Contains(latest, file) {
+			latest = append(latest, file)
+		}
+	}
+	if len(replaced) > 0 {
+		note = "Sent the latest version of: " + strings.Join(replaced, ", ") + "."
+	}
+	return latest, note, nil
 }
 
 func handleDocumentVersionLabel(client *Client) server.ToolHandlerFunc {

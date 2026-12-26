@@ -104,7 +104,8 @@ func TestDocumentUploadCustomFieldsRefused(t *testing.T) {
 }
 
 func TestDocumentEmailUseArchiveVersion(t *testing.T) {
-	base := map[string]any{"documents": []any{float64(1)}, "to": "a@example.com", "subject": "s", "body": "b"}
+	// latest_version off: this test's server only knows the email endpoint.
+	base := map[string]any{"documents": []any{float64(1)}, "to": "a@example.com", "subject": "s", "body": "b", "latest_version": false}
 	with := func(extra map[string]any) map[string]any {
 		m := map[string]any{}
 		for k, v := range base {
