@@ -82,6 +82,8 @@ A host that exits while a tool call is in flight closes the server's stdout as w
 
 Only the first signal starts a graceful shutdown; later signals get the default action. If shutdown stalls, for example because a response write blocks when the host stops reading stdout without closing it, a second SIGINT, SIGTERM or SIGHUP ends the process immediately without deleting the temp directory.
 
+If the temp directory can't be deleted, the server writes one line to stderr naming the directory and the error; the exit status stays 0.
+
 SIGKILL can't be caught. A server killed that way (`kill -9`, the OOM killer, or a host that escalates to SIGKILL when shutdown outlasts its grace period), or by a second signal during shutdown, leaves its temp directory behind, and the server doesn't remove it later. Delete leftover `paperless-ngx-mcp-*` directories from the system temp dir while no server is running. Files in `PAPERLESS_MCP_DOWNLOAD_DIR` are never removed.
 
 ### Exit Status

@@ -409,3 +409,36 @@ func TestMCPSecondSignalEndsStalledShutdown(t *testing.T) {
 		t.Errorf("mcp ended with %s after a second signal, want killed by SIGINT", state)
 	}
 }
+
+// A temp download dir that can't be deleted leaves documents on disk, so the
+// server says where.
+func TestMCPReportsTempDirItCannotRemove(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root can delete files from a read-only directory")
+	}
+	p := startMCP(t, "http://127.0.0.1:9")
+	dirs := p.tempDownloadDirs(t)
+	if len(dirs) != 1 {
+		p.fatalf(t, "temp download dirs while serving = %v, want exactly one", dirs)
+	}
+	if err := os.WriteFile(filepath.Join(dirs[0], "statement.pdf"), []byte("x"), 0o600); err != nil {
+		p.fatalf(t, "write file: %s", err)
+	}
+	if err := os.Chmod(dirs[0], 0o500); err != nil {
+		p.fatalf(t, "chmod: %s", err)
+	}
+	t.Cleanup(func() { os.Chmod(dirs[0], 0o700) }) // so t.TempDir can delete it
+
+	p.stdin.Close()
+	state := p.wait(t)
+	if !state.Success() {
+		t.Errorf("mcp ended with %s, want exit status 0", state)
+	}
+	stderr := p.stderr.String()
+	if strings.Count(stderr, dirs[0]+",") != 1 || !strings.Contains(stderr, "permission denied") {
+		t.Errorf("stderr = %q, want one line naming %s and the error", stderr, dirs[0])
+	}
+	for line := range p.msgs {
+		t.Errorf("unexpected output on stdout: %s", line)
+	}
+}
