@@ -290,28 +290,50 @@ func fetchDocument(ctx context.Context, client *Client, id int, variant string, 
 	return resp.Body, meta, nil
 }
 
+// partialPattern names the file a download is streamed into until it is
+// complete. It is fixed and short: a document's own name can be close to the
+// filesystem's length limit already.
+const partialPattern = ".paperless-ngx-mcp-*.part"
+
 // saveDocument streams document data to disk in dir, preserving the document's
 // real filename (sanitised, de-duplicated) when the server provides one.
-// Creates the directory if it was removed since startup. Only files in the
-// downloader's temp directory are tracked for cleanup_downloads.
+// Creates the directory if it was removed since startup. The data goes to a
+// partialPattern file first, so a process killed mid-download never leaves a
+// truncated file under the real name. Only files in the downloader's temp
+// directory are tracked for cleanup_downloads.
 func saveDocument(dl *Downloader, dir string, body io.Reader, meta *documentMeta) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", fmt.Errorf("ensure download dir: %w", err)
 	}
 
-	f, dest, err := createUniqueFile(dir, sanitizeFilename(meta.filename), meta.ext)
+	part, err := os.CreateTemp(dir, partialPattern)
+	if err != nil {
+		return "", fmt.Errorf("create file: %w", err)
+	}
+	// After a successful rename there is nothing left to remove.
+	defer os.Remove(part.Name())
+
+	if _, err := io.Copy(part, body); err != nil {
+		_ = part.Close() // best-effort; already returning write error
+		return "", fmt.Errorf("write file: %w", err)
+	}
+	if err := part.Close(); err != nil {
+		return "", fmt.Errorf("close file: %w", err)
+	}
+
+	// Creating the final name reserves it against parallel downloads; the
+	// rename then replaces the empty reservation.
+	reserved, dest, err := createUniqueFile(dir, sanitizeFilename(meta.filename), meta.ext)
 	if err != nil {
 		return "", err
 	}
-
-	if _, err := io.Copy(f, body); err != nil {
-		_ = f.Close() // best-effort; already returning write error
-		os.Remove(dest)
-		return "", fmt.Errorf("write file: %w", err)
-	}
-	if err := f.Close(); err != nil {
+	if err := reserved.Close(); err != nil {
 		os.Remove(dest)
 		return "", fmt.Errorf("close file: %w", err)
+	}
+	if err := os.Rename(part.Name(), dest); err != nil {
+		os.Remove(dest)
+		return "", fmt.Errorf("rename file: %w", err)
 	}
 
 	if dir == dl.Dir() {

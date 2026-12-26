@@ -66,7 +66,7 @@ go install github.com/freeformz/paperless-ngx-mcp@latest
 | `PAPERLESS_URL` | yes | Base URL of the Paperless-ngx instance |
 | `PAPERLESS_TOKEN` | yes | API authentication token |
 | `PAPERLESS_MCP_AI_TIMEOUT` | no | Seconds `document_ai_suggestions` and `document_chat` may take, 1 to 3600 (default 300). Other requests keep a 30-second limit. A value outside that range stops the server at startup. |
-| `PAPERLESS_MCP_DOWNLOAD_DIR` | no | Directory for document downloads. When set, files are saved here (or in a `dest_dir` subdirectory) with their real filenames and are left alone by `cleanup_downloads`. When unset, a per-instance temp directory (`paperless-ngx-mcp-*` in the system temp dir) is used and deleted with its contents when the server shuts down: on stdin EOF, SIGINT, SIGTERM or SIGHUP, or when the MCP host exits mid-call. A server killed with SIGKILL, or by a second signal during shutdown, can't clean up and leaves that directory behind. |
+| `PAPERLESS_MCP_DOWNLOAD_DIR` | no | Directory for document downloads. When set, files are saved here (or in a `dest_dir` subdirectory) with their real filenames and are left alone by `cleanup_downloads`. A server killed mid-download can leave a hidden `.paperless-ngx-mcp-*.part` file there, which is safe to delete. When unset, a per-instance temp directory (`paperless-ngx-mcp-*` in the system temp dir) is used and deleted with its contents when the server shuts down: on stdin EOF, SIGINT, SIGTERM or SIGHUP, or when the MCP host exits mid-call. A server killed with SIGKILL, or by a second signal during shutdown, can't clean up and leaves that directory behind. |
 
 Generate an API token in Paperless-ngx under **Settings > Administration > Auth Tokens**.
 

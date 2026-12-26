@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -631,4 +634,90 @@ func TestCleanupDownloadsEmptyArray(t *testing.T) {
 		"files": "[]",
 	})
 	assertIsError(t, result)
+}
+
+// readerFunc adapts a function to io.Reader.
+type readerFunc func([]byte) (int, error)
+
+func (f readerFunc) Read(p []byte) (int, error) { return f(p) }
+
+func dirNames(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := []string{}
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	return names
+}
+
+// A process killed mid-download leaves whatever is in the directory at that
+// moment, so the real filename must not appear before the data is complete.
+func TestSaveDocumentRealNameOnlyWhenComplete(t *testing.T) {
+	for name, mkdir := range map[string]func(dl *Downloader) string{
+		"temp dir":   func(dl *Downloader) string { return dl.Dir() },
+		"target dir": func(*Downloader) string { return t.TempDir() },
+	} {
+		t.Run(name, func(t *testing.T) {
+			dl := testDownloader(t, 1)
+			dir := mkdir(dl)
+			if err := os.WriteFile(filepath.Join(dir, "statement.pdf"), []byte("older"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			var during []string
+			data := []string{"first half, ", "second half"}
+			body := readerFunc(func(p []byte) (int, error) {
+				if len(data) == 0 {
+					return 0, io.EOF
+				}
+				during = append(during, dirNames(t, dir)...)
+				n := copy(p, data[0])
+				data = data[1:]
+				return n, nil
+			})
+			dest, err := saveDocument(dl, dir, body, &documentMeta{filename: "statement.pdf", ext: ".pdf"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, n := range during {
+				if n != "statement.pdf" && !strings.HasSuffix(n, ".part") {
+					t.Errorf("%s exists while the download is still running", n)
+				}
+			}
+			if filepath.Base(dest) != "statement-1.pdf" {
+				t.Errorf("dest = %s, want statement-1.pdf", dest)
+			}
+			if got, _ := os.ReadFile(dest); string(got) != "first half, second half" {
+				t.Errorf("saved %q", got)
+			}
+			if got := dirNames(t, dir); !slices.Equal(got, []string{"statement-1.pdf", "statement.pdf"}) {
+				t.Errorf("directory after the download: %v", got)
+			}
+			if tracked := slices.Contains(dl.TrackedFiles(), dest); tracked != (dir == dl.Dir()) {
+				t.Errorf("tracked for cleanup = %v", tracked)
+			}
+		})
+	}
+}
+
+func TestSaveDocumentFailureLeavesNothing(t *testing.T) {
+	dl := testDownloader(t, 1)
+	dir := t.TempDir()
+	sent := false
+	body := readerFunc(func(p []byte) (int, error) {
+		if sent {
+			return 0, errors.New("connection lost")
+		}
+		sent = true
+		return copy(p, "half"), nil
+	})
+	if _, err := saveDocument(dl, dir, body, &documentMeta{filename: "statement.pdf"}); err == nil {
+		t.Fatal("want an error")
+	}
+	if got := dirNames(t, dir); len(got) != 0 {
+		t.Errorf("left behind: %v", got)
+	}
 }
