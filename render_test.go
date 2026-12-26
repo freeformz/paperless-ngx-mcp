@@ -4,9 +4,13 @@ import (
 	"context"
 	"errors"
 	"log"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/klippa-app/go-pdfium/requests"
 )
 
 // captureLog redirects the standard logger, where abandonOnDone reports
@@ -115,5 +119,42 @@ func TestAbandonOnDoneLogsPanicAfterAbandonment(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("panic in abandoned work was not logged within 5s")
+	}
+}
+
+// PDFium parses untrusted files, so its sandbox must not see the host's.
+func TestPDFiumCannotReadHostFiles(t *testing.T) {
+	pdf := makeTestPDF(t, 1)
+	hostFile := filepath.Join(t.TempDir(), "host.pdf")
+	if err := os.WriteFile(hostFile, pdf, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pdfiumPoolOnce()
+	if err != nil {
+		t.Fatalf("init pdfium: %s", err)
+	}
+	instance, err := pool.GetInstance(pdfiumInstanceTimeout)
+	if err != nil {
+		t.Fatalf("pdfium instance: %s", err)
+	}
+	defer instance.Close()
+
+	if doc, err := instance.OpenDocument(&requests.OpenDocument{FilePath: &hostFile}); err == nil {
+		instance.FPDF_CloseDocument(&requests.FPDF_CloseDocument{Document: doc.Document})
+		t.Error("PDFium opened a file on the host by path")
+	}
+	// The same document as bytes opens, so the failure above is the sandbox's.
+	doc, err := instance.OpenDocument(&requests.OpenDocument{File: &pdf})
+	if err != nil {
+		t.Fatalf("open the document from bytes: %s", err)
+	}
+	instance.FPDF_CloseDocument(&requests.FPDF_CloseDocument{Document: doc.Document})
+}
+
+// Stdout is the JSON-RPC channel. No input is known to make PDFium print, so
+// this checks the configuration.
+func TestPDFiumDoesNotWriteToStdout(t *testing.T) {
+	if cfg := pdfiumConfig(); cfg.Stdout == nil || cfg.Stdout == os.Stdout {
+		t.Error("PDFium's stdout is the process's stdout, which carries JSON-RPC")
 	}
 }

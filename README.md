@@ -113,7 +113,7 @@ They need AI on the server (`ui_settings_get` `settings.ai_enabled`); chat also 
 ### Downloads & Page Images
 `document_download` (disk or inline; images come back as viewable MCP image content), `document_page_image` (render a PDF page or region as an image the model can see — for handwriting and bad scans where OCR fails), `cleanup_downloads`
 
-PDF rendering happens in-process via [go-pdfium](https://github.com/klippa-app/go-pdfium)'s WebAssembly runtime (PDFium compiled to wasm, executed by [wazero](https://wazero.io)) — pure Go, no cgo, no external binaries to install.
+PDF rendering happens in-process via [go-pdfium](https://github.com/klippa-app/go-pdfium)'s WebAssembly runtime (PDFium compiled to wasm, executed by [wazero](https://wazero.io)) — pure Go, no cgo, no external binaries to install. The sandbox has no access to the host filesystem.
 
 ### Tags
 `tag_list`, `tag_get`, `tag_create`, `tag_update`, `tag_delete`

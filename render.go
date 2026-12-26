@@ -11,6 +11,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"log"
+	"os"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -19,6 +20,7 @@ import (
 	"github.com/klippa-app/go-pdfium/enums"
 	"github.com/klippa-app/go-pdfium/requests"
 	"github.com/klippa-app/go-pdfium/webassembly"
+	"github.com/tetratelabs/wazero"
 	"golang.org/x/image/draw"
 	"golang.org/x/image/webp"
 )
@@ -52,12 +54,26 @@ const (
 // PDFium WebAssembly module takes noticeable time and most sessions never
 // render a page.
 var pdfiumPoolOnce = sync.OnceValues(func() (pdfium.Pool, error) {
-	return webassembly.Init(webassembly.Config{
+	return webassembly.Init(pdfiumConfig())
+})
+
+// pdfiumConfig sandboxes PDFium: it parses untrusted files, and go-pdfium's
+// defaults give the module the host's root filesystem and this process's
+// stdout.
+func pdfiumConfig() webassembly.Config {
+	return webassembly.Config{
 		MinIdle:  0,
 		MaxIdle:  1,
 		MaxTotal: 1,
-	})
-})
+		// No mounts. Documents are passed as bytes (OpenDocument's File), so
+		// PDFium needs no files; nil would mount / read-write.
+		FSConfig: wazero.NewFSConfig(),
+		// Stdout carries the MCP JSON-RPC stream; anything the module prints
+		// there would corrupt it.
+		Stdout: os.Stderr,
+		Stderr: os.Stderr,
+	}
+}
 
 // renderRequest describes one page-image render.
 type renderRequest struct {

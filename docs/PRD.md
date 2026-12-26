@@ -240,7 +240,7 @@ Downloads one or more document files. By default, files are saved to disk and fi
 
 ##### document_page_image
 
-Renders one page of a document as an image the model can see. This is the tool for reading documents whose OCR `content` is missing or garbled (handwriting, bad scans, stamps, diagrams). PDFs are rasterized in-process by PDFium compiled to WebAssembly (via `go-pdfium`/wazero — pure Go, no cgo, no external binaries). Documents whose archived file is itself an image are served directly as a single page. The optional `region` re-renders the page at a higher resolution computed from the region size before cropping, so small areas (a phone number, a dollar amount) come back at high effective DPI rather than as an upscaled blur.
+Renders one page of a document as an image the model can see. This is the tool for reading documents whose OCR `content` is missing or garbled (handwriting, bad scans, stamps, diagrams). PDFs are rasterized in-process by PDFium compiled to WebAssembly (via `go-pdfium`/wazero — pure Go, no cgo, no external binaries). The PDFium sandbox has no filesystem mounts (documents are passed as bytes), and its stdout goes to stderr, since the server's stdout is the JSON-RPC stream. Documents whose archived file is itself an image are served directly as a single page. The optional `region` re-renders the page at a higher resolution computed from the region size before cropping, so small areas (a phone number, a dollar amount) come back at high effective DPI rather than as an upscaled blur.
 
 Output follows the image size discipline: longest edge capped at 1568 px, grayscale JPEG (quality 80) by default, downscale-and-retry if the encoded image exceeds ~1.5 MB.
 
