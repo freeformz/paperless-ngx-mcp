@@ -158,6 +158,10 @@ A saved view's `filter_rules` is a list of `{rule_type, value}` rules; `saved_vi
 
 A share link's public URL is `{PAPERLESS_URL}/share/{slug}`. The server generates the slug, and share links can't be edited: to change a link's expiration or file version, delete it and create a new one, which gets a new slug. `share_link_list` filters by `created` and `expiration` date and sorts by `created`, `expiration` or `document__title`. Results include a read-only `document_title`.
 
+By default, `share_link_create` shares a root document's latest version. The link is made on that version's id and keeps serving that file when newer versions are added. A version id shares that version. `latest_version: false` shares the file of the id given; for a root id, that is the original.
+
+`document_share_links` lists only links on exactly the id given. To find a new link, pass it the `document` id that `share_link_create` returned. If the version to share can't be verified, no link is created. Existing links are unchanged.
+
 ### Users & Groups
 `user_list`, `user_get`, `user_create`, `user_update`, `user_delete`, `user_deactivate_totp`, `group_list`, `group_get`, `group_create`, `group_update`, `group_delete`, `profile_get`, `profile_update`
 
@@ -210,6 +214,7 @@ v0.9.2 changes:
 - `document_update`'s `custom_fields` replaces the whole set; the descriptions and instructions now point to `document_bulk_edit` `modify_custom_fields` for changing a few fields.
 
 Next release:
+- Behaviour change: `share_link_create` with a root document id now shares its latest version, not the original file. Pass `latest_version: false` for the previous behaviour.
 - `notes_count` in `document_list` results is now always present, 0 when a document has no notes.
 - `document_get` takes `include_permissions: true` to return the permissions object (view and change users and groups) in place of `user_can_change` and `is_shared_by_requester`.
 - `clear` can now empty `match` in `tag_update`, `correspondent_update`, `document_type_update` and `storage_path_update`, and `first_name`, `last_name` and `email` in `user_update` and `profile_update`.

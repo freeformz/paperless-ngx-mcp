@@ -112,7 +112,7 @@ func registerDocumentTools(srv *server.MCPServer, client *Client) {
 
 	srv.AddTool(
 		mcp.NewTool("document_share_links",
-			mcp.WithDescription("List a document's share links that haven't expired (not paginated). Needs change permission on the document. Links are per file: a link made with a root id serves the root's own (original) file, one made with a version id serves that version. A root id lists only links made on the root; pass a version id (from document_version_list) to see that version's links, including links a merged source had."),
+			mcp.WithDescription("List a document's share links that haven't expired (not paginated). Needs change permission on the document. Links are per file. A link on a root id serves the root's own (original) file. A link on a version id serves that version. share_link_create uses the latest version by default. Only links on exactly the id given are listed. To find a link share_link_create made, pass the document id it returned. A root id doesn't list its versions' links. Pass a version id (from document_version_list) to see them, including links a merged source had."),
 			withNumber("id", mcp.Description("Document ID"), mcp.Required()),
 		),
 		handleGetByID(client, "/api/documents/%d/share_links/"),

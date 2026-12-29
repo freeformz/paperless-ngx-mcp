@@ -61,7 +61,7 @@ func TestUpdatePaddingAndBadValues(t *testing.T) {
 // "null" is text only for free-text params; for dates, colours and the like it is not given.
 func TestNullStringOnlyKeptForFreeText(t *testing.T) {
 	client, got := captureJSONBody(t, "POST", "/api/share_links/")
-	assertNotError(t, callThroughMiddleware(t, client, "share_link_create", map[string]any{"document": float64(1), "expiration": "null"}))
+	assertNotError(t, callThroughMiddleware(t, client, "share_link_create", map[string]any{"document": float64(1), "expiration": "null", "latest_version": false}))
 	if want := map[string]any{"document": float64(1)}; !reflect.DeepEqual(*got, want) {
 		t.Errorf("share_link_create body = %v, want %v", *got, want)
 	}
@@ -192,13 +192,13 @@ func TestOptionalIntsInBodies(t *testing.T) {
 
 	for in, want := range map[any]string{true: "archive", false: "original", "false": "original", float64(0): "original"} {
 		client, got := captureJSONBody(t, "POST", "/api/share_links/")
-		assertNotError(t, callTool(t, handleShareLinkCreate(client), map[string]any{"document": float64(1), "use_archive_version": in}))
+		assertNotError(t, callTool(t, handleShareLinkCreate(client), map[string]any{"document": float64(1), "use_archive_version": in, "latest_version": false}))
 		if (*got)["file_version"] != want {
 			t.Errorf("use_archive_version %v: file_version = %v, want %s", in, (*got)["file_version"], want)
 		}
 	}
 	client, got = captureJSONBody(t, "POST", "/api/share_links/")
-	assertNotError(t, callTool(t, handleShareLinkCreate(client), map[string]any{"document": float64(1), "use_archive_version": "", "file_version_archive": ""}))
+	assertNotError(t, callTool(t, handleShareLinkCreate(client), map[string]any{"document": float64(1), "use_archive_version": "", "file_version_archive": "", "latest_version": false}))
 	if _, ok := (*got)["file_version"]; ok {
 		t.Errorf("padded \"\" sent file_version: %v", *got)
 	}

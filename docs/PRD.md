@@ -122,7 +122,7 @@ Tools are organized into tiers. Tier 1 (document-centric) tools are implemented 
 | `document_metadata` | GET | `/api/documents/{id}/metadata/` | Get file metadata (checksums, sizes, MIME) |
 | `document_classifier_suggestions` | GET | `/api/documents/{id}/suggestions/` | Classifier and matching-rule suggestions (no LLM): ids of tags, correspondents, document types and storage paths, plus dates. Formerly `document_suggestions` |
 | `document_next_asn` | GET | `/api/documents/next_asn/` | Get next archive serial number |
-| `document_share_links` | GET | `/api/documents/{id}/share_links/` | List share links for a document |
+| `document_share_links` | GET | `/api/documents/{id}/share_links/` | List share links on exactly the document or version id given (a root id doesn't list its versions' links); to find a new link, use the `document` id `share_link_create` returned |
 | `document_history` | GET | `/api/documents/{id}/history/` | Get audit trail for a document |
 | `document_email` | POST | `/api/documents/email/` | Email one or more documents. `use_archive_version` (default true) sends the archived PDF where one exists; false sends the uploaded file |
 | `document_download` | GET | `/api/documents/{id}/download/` | Download document files to disk or inline (images as viewable MCP image content) |
@@ -511,6 +511,9 @@ The share link API has no update: `ShareLinkViewSet` supports create, retrieve, 
 | document | number | yes | Document ID |
 | expiration | string | no | Expiration date (YYYY-MM-DD or ISO 8601); omit for no expiry |
 | use_archive_version | boolean | no | Share the archived version (`true`) or the uploaded file (`false`). The old name `file_version_archive` is refused |
+| latest_version | boolean | no | Share a root document's latest version (default: true); `false` shares the file of the id given. Not sent to paperless-ngx |
+
+A link serves the file of the document id it is made on, so with `latest_version` the tool first reads `GET /api/documents/{id}/?fields=id,versions` (newest first, including the root) and makes the link on the first version's id; newer versions don't move it. A 404 there is checked against `/api/documents/{id}/root/`: a version id is shared as given. Any other failure, or a response that doesn't list the document's versions, creates no link. When a root id is mapped to a version, a second text block says so. `use_archive_version` applies to whichever file is shared.
 
 #### Users
 
