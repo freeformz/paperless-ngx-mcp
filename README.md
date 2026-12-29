@@ -1,5 +1,10 @@
 # paperless-ngx-mcp
 
+> [!IMPORTANT]
+> **I’m archiving this repository and will no longer maintain this server.** All my future work on Paperless-ngx MCP will be in [paperless-ngx-mcp-code-mode](https://github.com/freeformz/paperless-ngx-mcp-code-mode).
+>
+> Code mode is not a drop-in replacement. See the [migration and rollback guide](https://github.com/freeformz/paperless-ngx-mcp-code-mode/blob/v0.1.0/docs/migration.md) before switching. You’re welcome to fork this server and maintain your own version. [Archive notice](https://github.com/freeformz/paperless-ngx-mcp/issues/101).
+
 MCP server for [Paperless-ngx](https://docs.paperless-ngx.com/) document management. Enables AI agents (Claude Code, CoWork) to search, browse, and manage documents and metadata in a Paperless-ngx instance.
 
 ## Features
